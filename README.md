@@ -53,9 +53,9 @@ ________________________________________________________________________________
 ```json
 "mcpServers": {
   "tf-ip-tools": {
-   "command": "/mnt/2TB/Scripts/gemini-codex/MCP-cidr/venv/bin/python",
+   "command": "/MCP-cidr/venv/bin/python",
     "args": [
-     "/mnt/2TB/Scripts/gemini-codex/MCP-cidr/server.py"
+     "/MCP-cidr/server.py"
      ]
   }
 }
