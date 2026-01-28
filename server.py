@@ -29,32 +29,43 @@ def cidrsubnet_params(base_cidr: str, target_ip: str) -> dict:
     Works for IPv4 and IPv6.
     """
     base = ipaddress.ip_network(base_cidr, strict=False)
-    target = ipaddress.ip_address(target_ip)
+    
+    try:
+        # Try to parse as a network first (handles existing CIDR inputs)
+        target = ipaddress.ip_network(target_ip, strict=False)
+    except ValueError:
+        # Fallback for single IP strings without mask
+        target = ipaddress.ip_network(target_ip)
 
     if target.version != base.version:
         raise ValueError("IP version mismatch")
 
-    if target not in base:
+    # Check if target is fully contained in base
+    if not target.subnet_of(base):
         raise ValueError("target_ip not inside base_cidr")
 
-    offset = int(target) - int(base.network_address)
+    # Calculate newbits directly from prefix length difference
+    newbits = target.prefixlen - base.prefixlen
+    if newbits < 0:
+         raise ValueError("target prefix is larger than base prefix (i.e. target is a supernet of base)")
 
-    # iterate possible subnet sizes
-    for new_prefix in range(base.prefixlen + 1, base.max_prefixlen + 1):
-        block_size = 1 << (base.max_prefixlen - new_prefix)
+    # Calculate netnum
+    # Both are integers (int representation of the network address)
+    offset = int(target.network_address) - int(base.network_address)
+    
+    # Size of the target subnet in addresses
+    # (or 1 << (max_prefixlen - target.prefixlen))
+    block_size = int(target.num_addresses)
+    
+    # netnum is strictly the index of this subnet within the base
+    netnum = offset // block_size
 
-        if offset % block_size == 0:
-            netnum = offset // block_size
-            newbits = new_prefix - base.prefixlen
-
-            return {
-                "newbits": int(newbits),
-                "netnum": int(netnum),
-                "cidr": f"{target}/{new_prefix}",
-                "ip_version": base.version
-            }
-
-    raise ValueError("unable to compute cidrsubnet parameters")
+    return {
+        "newbits": int(newbits),
+        "netnum": int(netnum),
+        "cidr": str(target),
+        "ip_version": base.version
+    }
 
 
 if __name__ == "__main__":
